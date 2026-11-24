@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Sound Sticker Maker — WhatsApp stickers with audio</title>
+<meta name="description" content="Make WhatsApp-ready stickers with sound from an image or a video: trim, crop, caption, and export the sticker, an audio clip and a sound-sticker video." />
+<meta name="theme-color" content="#0b141a" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔊</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  /* ---------- WhatsApp palette ---------- */
+  :root{
+    --wa-teal:#008069; --wa-teal-dark:#005c4b; --wa-green:#25d366; --wa-green-2:#1fbe5b; --wa-light:#d9fdd3;
+    --bg:#f0f2f5; --panel:#ffffff; --panel2:#f5f6f6; --line:#e9edef; --line2:#d1d7db;
+    --text:#111b21; --muted:#667781; --warn:#c88a00; --err:#ea0038;
+    --chat-bg:#efeae2; --bubble-meta:#667781;
+    --shadow:0 1px 2px rgba(11,20,26,.06), 0 8px 24px -12px rgba(11,20,26,.18);
+    --appbar:#008069; --appbar-text:#fff;
+    --ring:0 0 0 3px rgba(37,211,102,.28);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0b141a; --panel:#111b21; --panel2:#202c33; --line:#222e35; --line2:#2a3942;
+      --text:#e9edef; --muted:#8696a0; --warn:#ffbc2d; --err:#f15c6d;
+      --chat-bg:#0b141a; --wa-light:#005c4b;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 30px -14px rgba(0,0,0,.6);
+      --appbar:#202c33; --appbar-text:#e9edef;
+      color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html{background:var(--bg)}
+  html,body{margin:0;color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  body::before{content:"";position:absolute;inset:0 0 auto 0;height:220px;background:var(--appbar);z-index:-1}
+  @media (prefers-color-scheme:dark){body::before{background:linear-gradient(180deg,#00a884 0 6px,var(--bg) 6px)}}
+
+  /* ---------- App bar ---------- */
+  header{max-width:1140px;margin:0 auto;padding:22px 20px 18px;display:flex;align-items:center;gap:14px;color:var(--appbar-text)}
+  .logo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;
+    background:linear-gradient(145deg,#25d366,#128c7e);box-shadow:0 6px 18px -6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35)}
+  .brand h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.2px;display:flex;align-items:center;gap:10px}
+  .brand p{margin:2px 0 0;font-size:13px;opacity:.85}
+  header .tag{white-space:nowrap;font-size:11px;font-weight:700;color:#06301a;background:#d9fdd3;padding:3px 9px;border-radius:99px;letter-spacing:.2px}
+  .privacy{margin-left:auto;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px)}
+  @media (max-width:640px){.privacy{display:none} header .tag{display:none} .brand h1{font-size:18px} body::before{height:200px}}
+
+  main{max-width:1140px;margin:0 auto;padding:4px 16px 48px;display:grid;grid-template-columns:minmax(300px,540px) 1fr;gap:18px;align-items:start}
+  @media (max-width:880px){main{grid-template-columns:1fr}}
+  main > section:last-child{position:sticky;top:16px}
+  @media (max-width:880px){main > section:last-child{position:static}}
+
+  /* ---------- Cards ---------- */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+  .card h2{font-size:15px;color:var(--text);margin:0 0 14px;font-weight:700;display:flex;align-items:center;gap:8px;letter-spacing:-.1px}
+  .step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--wa-teal);color:#fff;font-size:12px;font-weight:700}
+  @media (prefers-color-scheme:dark){.step{background:#00a884}}
+  .stack{display:flex;flex-direction:column;gap:16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .sub{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin:18px 0 8px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .sub::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  /* ---------- Inputs ---------- */
+  label.ctl{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:var(--muted);flex:1;min-width:130px}
+  label.ctl span{color:var(--text);font-weight:600}
+  input[type=text],select{background:var(--panel2);border:1px solid transparent;color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;outline:none;transition:.15s}
+  input[type=text]:focus,select:focus{border-color:var(--wa-green);box-shadow:var(--ring);background:var(--panel)}
+  input[type=color]{width:40px;height:38px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);padding:3px;cursor:pointer}
+  input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  input[type=color]::-webkit-color-swatch{border:none;border-radius:7px}
+
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:99px;background:var(--line2)}
+  input[type=range]::-moz-range-track{height:5px;border-radius:99px;background:var(--line2)}
+  input[type=range]::-moz-range-progress{height:5px;border-radius:99px;background:var(--wa-green)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--wa-green);margin-top:-6.5px;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .12s}
+  input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid var(--wa-green);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
+  input[type=range]:disabled{opacity:.4;cursor:not-allowed}
+
+  /* ---------- Buttons ---------- */
+  .btn{appearance:none;border:1px solid var(--line2);background:var(--panel);color:var(--text);padding:10px 16px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,border-color .15s,transform .1s,box-shadow .15s}
+  .btn:hover{background:var(--panel2);border-color:var(--wa-green)}
+  .btn:active{transform:scale(.97)}
+  .btn:focus-visible{outline:none;box-shadow:var(--ring)}
+  .btn.primary{background:var(--wa-green);border-color:var(--wa-green);color:#062a17;box-shadow:0 6px 16px -8px rgba(37,211,102,.9)}
+  .btn.primary:hover{background:var(--wa-green-2)}
+  .btn.rec{background:var(--err);border-color:var(--err);color:#fff}
+  .btn.rec:hover{filter:brightness(1.08);background:var(--err)}
+  .btn.sm{padding:7px 12px;font-size:13px}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .file{position:relative;overflow:hidden}
+  .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .check{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text);cursor:pointer;user-select:none}
+  .check input{appearance:none;width:36px;height:20px;border-radius:99px;background:var(--line2);position:relative;cursor:pointer;transition:background .2s;flex:none;margin:0}
+  .check input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+  .check input:checked{background:var(--wa-green)}
+  .check input:checked::after{transform:translateX(16px)}
+  .check input:disabled{opacity:.4}
+
+  /* ---------- Length segmented ---------- */
+  .seg{display:flex;background:var(--panel2);border-radius:16px;padding:4px;gap:4px}
+  .seg input{display:none}
+  .seg label{flex:1;text-align:center;padding:10px 12px;border-radius:12px;cursor:pointer;font-size:14px;font-weight:700;color:var(--muted);transition:.2s}
+  .seg label small{display:block;font-weight:500;font-size:11.5px;opacity:.85;margin-top:1px}
+  .seg input:checked + label{background:var(--panel);color:var(--wa-teal);box-shadow:0 1px 3px rgba(11,20,26,.12),0 0 0 1.5px var(--wa-green)}
+  @media (prefers-color-scheme:dark){.seg input:checked + label{color:var(--wa-green)}}
+
+  /* ---------- Stage ---------- */
+  .stagewrap{position:relative;aspect-ratio:1;width:100%;border-radius:16px;overflow:hidden;touch-action:none;
+    background:conic-gradient(var(--panel2) 25%,var(--panel) 0 50%,var(--panel2) 0 75%,var(--panel) 0) 0 0/24px 24px;
+    border:1px solid var(--line)}
+  #stage{width:100%;height:100%;display:block;cursor:grab}
+  #stage.drag{cursor:grabbing}
+  .drop{position:absolute;inset:14px;display:grid;place-items:center;text-align:center;color:var(--muted);pointer-events:none;padding:20px;border:2px dashed var(--line2);border-radius:12px}
+  .drop b{color:var(--text);display:block;font-size:16px;margin-bottom:4px}
+  .drop b::before{content:"📥";display:block;font-size:34px;margin-bottom:8px}
+  .stagewrap.over{box-shadow:inset 0 0 0 3px var(--wa-green)}
+  .badge{position:absolute;top:10px;left:10px;font-size:12px;font-weight:600;color:#fff;background:rgba(11,20,26,.62);backdrop-filter:blur(6px);padding:4px 10px;border-radius:99px}
+
+  /* ---------- Timelines ---------- */
+  .timeline{position:relative;height:58px;background:var(--panel2);border-radius:12px;overflow:hidden}
+  .timeline canvas{width:100%;height:100%;display:block}
+  .wave{position:relative;height:88px;background:var(--panel2);border-radius:14px;overflow:hidden}
+  .wave canvas{width:100%;height:100%;display:block}
+  .wave .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
+  .meta{font-size:12px;color:var(--muted);font-weight:500}
+  .pill{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+  .pill.ok{color:#047a3c;background:#d9fdd3}
+  .pill.warn{color:#8a5a00;background:#fff3cd}
+  @media (prefers-color-scheme:dark){.pill.ok{color:#25d366;background:rgba(37,211,102,.12)}.pill.warn{color:#ffbc2d;background:rgba(255,188,45,.12)}}
+  .linked{font-size:12.5px;color:var(--text);background:var(--wa-light);border-radius:12px;padding:9px 12px}
+
+  /* ---------- Chat preview (WhatsApp-style) ---------- */
+  .phone{border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+  .chathead{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--appbar);color:var(--appbar-text)}
+  .chathead .av{width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#25d366,#128c7e);display:grid;place-items:center;font-size:16px}
+  .chathead b{font-size:14.5px;font-weight:600;display:block;line-height:1.2}
+  .chathead small{font-size:12px;opacity:.8}
+  .chathead .icons{margin-left:auto;display:flex;gap:16px;opacity:.9;font-size:15px}
+  .chat{padding:16px 14px 18px;min-height:240px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;position:relative;
+    background-color:var(--chat-bg);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23000' stroke-opacity='.06' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='7'/%3E%3Cpath d='M70 15l8 8-8 8-8-8z'/%3E%3Cpath d='M15 80q10-12 20 0t20 0'/%3E%3Crect x='80' y='70' width='18' height='14' rx='3'/%3E%3Cpath d='M50 50l5 10 10 2-8 7 2 10-9-5-9 5 2-10-8-7 10-2z'/%3E%3Ccircle cx='100' cy='108' r='4'/%3E%3C/svg%3E")}
+  @media (prefers-color-scheme:dark){.chat{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23fff' stroke-opacity='.05' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='7'/%3E%3Cpath d='M70 15l8 8-8 8-8-8z'/%3E%3Cpath d='M15 80q10-12 20 0t20 0'/%3E%3Crect x='80' y='70' width='18' height='14' rx='3'/%3E%3Cpath d='M50 50l5 10 10 2-8 7 2 10-9-5-9 5 2-10-8-7 10-2z'/%3E%3Ccircle cx='100' cy='108' r='4'/%3E%3C/svg%3E")}}
+  .datechip{align-self:center;font-size:11.5px;font-weight:600;color:var(--bubble-meta);background:var(--panel);padding:4px 10px;border-radius:8px;box-shadow:0 1px 1px rgba(11,20,26,.08);margin-bottom:4px}
+  .inmsg{align-self:flex-start;max-width:75%;background:var(--panel);color:var(--text);font-size:14px;padding:6px 10px 8px;border-radius:0 10px 10px 10px;box-shadow:0 1px 1px rgba(11,20,26,.1)}
+  .inmsg i{font-style:normal;font-size:11px;color:var(--bubble-meta);margin-left:8px;float:right;margin-top:6px}
+  .bubble-sticker{position:relative;width:180px;height:180px;cursor:pointer;transition:transform .15s}
+  .bubble-sticker:hover{transform:scale(1.02)}
+  .bubble-sticker:active{transform:scale(.96)}
+  .bubble-sticker canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.12))}
+  .bubble-sticker .spk{position:absolute;left:4px;bottom:4px;width:32px;height:32px;border-radius:50%;background:rgba(11,20,26,.6);backdrop-filter:blur(4px);color:#fff;display:grid;place-items:center;font-size:14px}
+  .bubble-sticker.playing .spk{background:var(--wa-green);animation:pulse 1s ease-out infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(37,211,102,.6)}100%{box-shadow:0 0 0 12px rgba(37,211,102,0)}}
+  .bubble-sticker.playing{animation:bop .5s ease-in-out infinite alternate}
+  .bubble-sticker.playing.isvideo{animation:none}
+  @keyframes bop{from{transform:scale(1) rotate(-2deg)}to{transform:scale(1.05) rotate(2deg)}}
+  .time{font-size:11px;color:var(--bubble-meta);background:var(--panel);padding:2px 8px;border-radius:8px;box-shadow:0 1px 1px rgba(11,20,26,.08)}
+  .time::after{content:"";}
+
+  /* ---------- Export ---------- */
+  .out{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+  .outitem{background:var(--panel2);border:1px solid transparent;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,transform .15s}
+  .outitem:hover{border-color:var(--line2)}
+  .outitem.hero{grid-column:1/-1;background:linear-gradient(135deg,var(--wa-light),var(--panel2) 70%)}
+  .outitem strong{font-size:14.5px;font-weight:700}
+  .outitem span{font-size:12.5px;color:var(--muted);flex:1}
+  .note{font-size:12.5px;color:var(--muted);background:var(--panel2);padding:12px 14px;border-radius:14px;margin-bottom:0}
+  .note b{color:var(--text)}
+  .progress{height:5px;background:var(--line2);border-radius:5px;overflow:hidden}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#25d366,#00a884);transition:width .1s}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);opacity:0;background:#111b21;color:#e9edef;padding:11px 18px;border-radius:12px;font-size:14px;font-weight:500;transition:.25s;pointer-events:none;z-index:9;max-width:92vw;text-align:center;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🔊</div>
+  <div class="brand">
+    <h1>Sound Sticker Maker <span class="tag">WhatsApp-ready</span></h1>
+    <p>Image or video + sound → sticker, audio clip and sound-sticker video</p>
+  </div>
+  <div class="privacy">🔒 Runs on your device. Nothing is uploaded.</div>
+</header>
+
+<main>
+  <!-- LEFT: editor -->
+  <section class="stack">
+    <div class="card">
+      <h2>Max length</h2>
+      <div class="seg" role="radiogroup">
+        <input type="radio" name="maxlen" id="len10" value="10" checked /><label for="len10">10 seconds<small>WhatsApp sound-sticker limit</small></label>
+        <input type="radio" name="maxlen" id="len30" value="30" /><label for="len30">30 seconds<small>Extended, for video sharing</small></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">1</span>Image or video</h2>
+      <div class="stagewrap" id="stagewrap">
+        <canvas id="stage" width="512" height="512"></canvas>
+        <div class="drop" id="dropHint"><div><b>Drop, paste or pick an image or video</b>PNG with transparency looks best. Drag to move, scroll / pinch to zoom.</div></div>
+        <div class="badge" id="mediaBadge" hidden></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <span class="btn file">🖼️ Image / 🎬 Video<input type="file" id="mediaInput" accept="image/*,video/*" /></span>
+        <button class="btn" id="removeBgBtn" title="Removes a near-uniform background colour (sampled from the corners). Images only.">✨ Remove plain background</button>
+        <button class="btn" id="resetBtn">↺ Reset</button>
+      </div>
+
+      <!-- Video controls -->
+      <div id="videoCtl" hidden>
+        <div class="sub">Video clip</div>
+        <div class="timeline"><canvas id="vtl" width="1000" height="112"></canvas></div>
+        <div class="row" style="margin-top:8px">
+          <label class="ctl">Start <span id="vStartLbl">0.00 s</span><input type="range" id="vStart" min="0" max="0" step="0.01" value="0" /></label>
+          <label class="ctl">Length <span id="vLenLbl">0.00 s</span><input type="range" id="vLen" min="0.3" max="10" step="0.01" value="5" /></label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn sm" id="vPlayBtn">⏸ Pause preview</button>
+          <button class="btn sm" id="vSetStart" title="Use the current frame as the start">⇤ Start here</button>
+          <label class="check"><input type="checkbox" id="useVideoAudio" checked /> Use the video's own sound</label>
+        </div>
+      </div>
+
+      <div class="sub">Frame</div>
+      <div class="row">
+        <label class="ctl">Zoom<input type="range" id="zoom" min="0.2" max="4" step="0.01" value="1" /></label>
+        <label class="ctl">Rotate<input type="range" id="rotate" min="-180" max="180" step="1" value="0" /></label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label class="check"><input type="checkbox" id="flip" /> Mirror</label>
+        <button class="btn sm" id="fillBtn">⬛ Fill square</button>
+        <button class="btn sm" id="fitBtn">▢ Fit inside</button>
+      </div>
+
+      <div class="sub">Look</div>
+      <div class="row">
+        <label class="ctl">Brightness<input type="range" id="fBright" min="50" max="160" step="1" value="100" /></label>
+        <label class="ctl">Contrast<input type="range" id="fContrast" min="50" max="170" step="1" value="100" /></label>
+        <label class="ctl">Saturation<input type="range" id="fSat" min="0" max="220" step="1" value="100" /></label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label class="ctl" style="flex:0;min-width:160px">Preset
+          <select id="preset"><option value="none">None</option><option value="bw">Black &amp; white</option><option value="vintage">Vintage</option><option value="pop">Pop</option><option value="deepfry">Deep-fried 🍳</option></select></label>
+      </div>
+
+      <div class="sub">Caption &amp; outline</div>
+      <div class="row">
+        <label class="ctl" style="flex:3">Caption<input type="text" id="caption" maxlength="40" placeholder="e.g. BRUHHH 😂" /></label>
+        <label class="ctl" style="flex:1;min-width:90px">Position
+          <select id="capPos"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+        <label class="ctl" style="flex:0;min-width:48px">Colour<input type="color" id="capColor" value="#ffffff" /></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="check"><input type="checkbox" id="outline" checked /> White outline</label>
+        <label class="check"><input type="checkbox" id="roundCorners" /> Rounded corners</label>
+        <label class="ctl" style="max-width:160px">Outline width<input type="range" id="outlineW" min="2" max="14" step="1" value="8" /></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span>Sound (max <span class="maxLbl">10</span> s)</h2>
+      <div class="row">
+        <button class="btn rec" id="recBtn">🎙️ Record</button>
+        <span class="btn file">🎵 Audio / video file<input type="file" id="audioInput" accept="audio/*,video/*" /></span>
+        <button class="btn" id="playBtn" disabled>▶️ Play clip</button>
+        <button class="btn" id="clearAudioBtn" disabled title="Remove sound">✕</button>
+        <span class="meta" id="recTimer"></span>
+      </div>
+      <div class="linked" id="linkedNote" style="margin-top:10px" hidden>🔗 The sound comes from your video and follows the video trim. Untick "Use the video's own sound" to trim it separately or add other audio.</div>
+      <div class="wave" style="margin-top:12px">
+        <canvas id="wave" width="1000" height="168"></canvas>
+        <div class="empty" id="waveEmpty">No audio yet</div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="ctl">Start <span id="startLbl">0.00 s</span><input type="range" id="trimStart" min="0" max="0" step="0.01" value="0" disabled /></label>
+        <label class="ctl">Length <span id="lenLbl">0.00 s</span><input type="range" id="trimLen" min="0.3" max="10" step="0.01" value="5" disabled /></label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label class="ctl" style="max-width:200px">Volume <span id="volLbl">100%</span><input type="range" id="vol" min="0" max="200" step="1" value="100" /></label>
+        <label class="check"><input type="checkbox" id="fade" checked /> Fade in/out</label>
+        <label class="check"><input type="checkbox" id="normalize" checked /> Normalise</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: preview + export -->
+  <section class="stack">
+    <div class="card">
+      <h2>Chat preview <span class="meta">· tap the sticker to play</span></h2>
+      <div class="phone">
+      <div class="chathead"><div class="av">😎</div><div><b>Bestie</b><small>online</small></div><div class="icons">📹 📞 ⋮</div></div>
+      <div class="chat">
+        <div class="datechip">Today</div>
+        <div class="inmsg">send something funny 😂<i>10:40</i></div>
+        <div class="bubble-sticker" id="previewSticker" title="Tap to play">
+          <canvas id="previewCanvas" width="340" height="340"></canvas>
+          <div class="spk" id="spk">🔇</div>
+        </div>
+        <div class="time" id="previewTime"></div>
+      </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <span class="pill" id="sizePill">Sticker: —</span>
+        <span class="pill" id="audioPill">Audio: —</span>
+        <span class="pill" id="durPill">Output: —</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">3</span>Export</h2>
+      <div class="row" style="margin-bottom:10px">
+        <label class="check"><input type="checkbox" id="animate" checked /> Bounce animation</label>
+        <label class="ctl" style="flex:0;min-width:110px;flex-direction:row;align-items:center;gap:8px">Video bg<input type="color" id="videoBg" value="#ffffff" /></label>
+        <label class="ctl" style="flex:0;min-width:120px">Quality
+          <select id="vQuality"><option value="1200000">Small</option><option value="2500000" selected>Standard</option><option value="5000000">High</option></select></label>
+      </div>
+      <div class="out">
+        <div class="outitem hero">
+          <strong>🎬 Sound-sticker video</strong>
+          <span>512×512 video with your sound. Send it to WhatsApp, or use it to make an animated sound sticker. Recording runs in real time.</span>
+          <button class="btn primary" id="videoBtn">Create video</button>
+          <div class="progress"><i id="vProg"></i></div>
+        </div>
+        <div class="outitem">
+          <strong>🖼️ Sticker (.webp)</strong>
+          <span id="webpDesc">512×512, under 100 KB, transparent. Works in any WhatsApp sticker pack.</span>
+          <button class="btn" id="webpBtn">Download WebP</button>
+        </div>
+        <div class="outitem">
+          <strong>🔊 Audio clip</strong>
+          <span>Trimmed and normalised. Attach it in WhatsApp's sound-sticker editor.</span>
+          <button class="btn" id="audioBtn" disabled>Download audio</button>
+        </div>
+        <div class="outitem">
+          <strong>📲 Share to WhatsApp</strong>
+          <span>On a phone, this opens the share sheet with the video (or the sticker if there's no sound or video).</span>
+          <button class="btn" id="shareBtn">Share…</button>
+        </div>
+      </div>
+      <p class="note" style="margin-top:12px">
+        <b>Heads-up:</b> WhatsApp's own <b>sound stickers</b> are still being tested in Android beta and reportedly cap the sound at <b>10 s</b>. Once you have them: open the sticker editor → pick the <b>WebP</b> → tap the <b>sound-wave icon</b> → choose the <b>audio clip</b>. Until then, or for clips up to 30 s, send the <b>video</b>, which plays with sound everywhere.
+      </p>
+    </div>
+  </section>
+</main>
+<footer>Made with 💚 · Not affiliated with WhatsApp or Meta</footer>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const S = 512, MAX_STICKER_BYTES = 100 * 1024, BIG_FILE = 300 * 1024 * 1024;
+  const maxSec = () => +document.querySelector('input[name=maxlen]:checked').value;
+
+  const stage = $('stage'), sctx = stage.getContext('2d');
+  const pctx = $('previewCanvas').getContext('2d');
+  // media: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement
+  const state = { media: null, kind: null, w: 0, h: 0, x: S/2, y: S/2, zoom: 1, rot: 0 };
+  let audioCtx = null;
+  let videoAudio = null;     // AudioBuffer decoded from the loaded video
+  let extAudio = null;       // AudioBuffer from recording / audio file
+  let clipBuffer = null;     // processed clip that gets exported
+  let playingNode = null, exporting = false, vPaused = false;
+  let lastVideo = null;
+  const thumbs = [];          // video timeline thumbnails
+
+  const toast = (msg, ms = 2600) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); };
+  const ac = () => (audioCtx ||= new (window.AudioContext || window.webkitAudioContext)());
+  const fmtKB = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+  const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const once = (el, ev) => new Promise(r => el.addEventListener(ev, r, { once: true }));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const isVideo = () => state.kind === 'video';
+  const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const hasVisual = () => !!state.media || !!$('caption').value.trim();
+  const invalidate = () => { lastVideo = null; };
+
+  /* ================= MEDIA LOADING ================= */
+  function loadMediaFile(file) {
+    if (!file) return;
+    if (file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv|3gp)$/i.test(file.name)) return loadVideo(file);
+    if (file.type.startsWith('image/')) return loadImage(file);
+    if (file.type.startsWith('audio/')) return decodeExtAudio(file);
+    toast('Unsupported file');
+  }
+
+  function loadImage(file) {
+    const img = new Image();
+    img.onload = () => { teardownVideo(); setMedia(img, 'image', img.naturalWidth, img.naturalHeight); };
+    img.onerror = () => toast('Could not read that image');
+    img.src = URL.createObjectURL(file);
+  }
+
+  async function loadVideo(file) {
+    if (file.size > BIG_FILE) toast(`Large video (${fmtKB(file.size)}). It may be slow, so trimming it first helps.`, 4000);
+    teardownVideo();
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+    v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+    v.src = URL.createObjectURL(file);
+    try {
+      await Promise.race([once(v, 'loadeddata'), once(v, 'error').then(() => { throw 0; })]);
+    } catch { return toast('This browser can\'t play that video format. Try MP4.'); }
+    // MediaRecorder WebM files often report Infinity duration: force-resolve it
+    if (!isFinite(v.duration)) { v.currentTime = 1e7; await once(v, 'durationchange'); v.currentTime = 0; await once(v, 'seeked'); }
+    setMedia(v, 'video', v.videoWidth, v.videoHeight);
+    const dur = v.duration;
+    $('videoCtl').hidden = false;
+    $('vStart').max = Math.max(0, dur - 0.3).toFixed(2); $('vStart').value = 0;
+    setVideoLenMax(); $('vLen').value = $('vLen').max;
+    updateVideoLabels();
+    vPaused = false; $('vPlayBtn').textContent = '⏸ Pause preview';
+    v.currentTime = 0; v.play().catch(() => {});
+    buildThumbs(file);
+    // Decode the video's soundtrack
+    videoAudio = null;
+    try {
+      const buf = await file.arrayBuffer();
+      videoAudio = await new Promise((res, rej) => ac().decodeAudioData(buf, res, rej));
+      $('useVideoAudio').disabled = false;
+      if (!extAudio) $('useVideoAudio').checked = true;
+    } catch {
+      $('useVideoAudio').checked = false; $('useVideoAudio').disabled = true;
+      toast('This video has no sound track you can use. Record or add audio instead.');
+    }
+    if (dur > maxSec()) toast(`Video is ${dur.toFixed(1)} s, so the clip is limited to ${maxSec()} s. Use Start / Length to pick the part you want.`, 4000);
+    refreshAudioSource();
+  }
+
+  function teardownVideo() {
+    if (isVideo()) { state.media.pause(); URL.revokeObjectURL(state.media.src); state.media.removeAttribute('src'); state.media.load(); }
+    videoAudio = null; thumbs.length = 0;
+    $('videoCtl').hidden = true; $('useVideoAudio').disabled = true;
+  }
+
+  function setMedia(m, kind, w, h) {
+    state.media = m; state.kind = kind; state.w = w; state.h = h;
+    $('dropHint').style.display = 'none';
+    $('mediaBadge').hidden = false;
+    $('mediaBadge').textContent = kind === 'video' ? `🎬 ${w}×${h}` : `🖼️ ${w}×${h}`;
+    $('removeBgBtn').disabled = kind === 'video';
+    $('previewSticker').classList.toggle('isvideo', kind === 'video');
+    $('webpBtn').textContent = kind === 'video' ? 'Download frame (WebP)' : 'Download WebP';
+    $('webpDesc').textContent = kind === 'video' ? 'The current video frame as a static 512×512 sticker (WhatsApp static stickers can\'t move).' : '512×512, under 100 KB, transparent. Works in any WhatsApp sticker pack.';
+    if (kind === 'video') { $('sizePill').textContent = 'Sticker: video'; $('sizePill').className = 'pill ok'; }
+    fit(0.86);
+    refreshAudioSource();
+  }
+
+  async function buildThumbs(file) {
+    // Separate element so the main preview keeps playing
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(file);
+    try { await once(v, 'loadeddata'); } catch { return; }
+    let dur = v.duration; if (!isFinite(dur)) dur = state.media.duration;
+    const n = 10, c = document.createElement('canvas'); c.height = 112; c.width = Math.round(112 * state.w / state.h) || 112;
+    for (let i = 0; i < n; i++) {
+      v.currentTime = Math.min(dur - 0.05, (i + 0.5) * dur / n);
+      await Promise.race([once(v, 'seeked'), sleep(1500)]);
+      const t = document.createElement('canvas'); t.width = c.width; t.height = c.height;
+      t.getContext('2d').drawImage(v, 0, 0, t.width, t.height);
+      thumbs[i] = t; drawVideoTimeline();
+    }
+    URL.revokeObjectURL(v.src);
+  }
+
+  /* ================= TRANSFORM ================= */
+  function fit(pad) {
+    if (!state.media) return;
+    state.zoom = Math.min(S * pad / state.w, S * pad / state.h);
+    state.x = S/2; state.y = S/2; state.rot = 0;
+    syncSliders(); render();
+  }
+  function fill() { if (!state.media) return; state.zoom = Math.max(S / state.w, S / state.h); state.x = S/2; state.y = S/2; syncSliders(); render(); }
+  function syncSliders() {
+    const z = $('zoom'); z.min = Math.min(0.02, state.zoom).toFixed(3); z.max = Math.max(4, state.zoom * 3).toFixed(3);
+    z.value = state.zoom; $('rotate').value = state.rot;
+  }
+
+  /* ================= LOOK / FILTERS ================= */
+  const presets = {
+    none: [100, 100, 100, ''], bw: [105, 115, 0, ''], vintage: [105, 90, 70, 'sepia(45%)'],
+    pop: [105, 125, 170, ''], deepfry: [120, 170, 220, 'sepia(20%) hue-rotate(-12deg)']
+  };
+  let presetExtra = '';
+  $('preset').onchange = e => { const p = presets[e.target.value]; $('fBright').value = p[0]; $('fContrast').value = p[1]; $('fSat').value = p[2]; presetExtra = p[3]; render(); invalidate(); };
+  const filterStr = () => {
+    const b = +$('fBright').value, c = +$('fContrast').value, s = +$('fSat').value;
+    if (b === 100 && c === 100 && s === 100 && !presetExtra) return 'none';
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%) ${presetExtra}`.trim();
+  };
+
+  /* ================= DRAWING ================= */
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawContent(ctx) {
+    ctx.clearRect(0, 0, S, S);
+    if (state.media) {
+      ctx.save();
+      ctx.translate(state.x, state.y);
+      ctx.rotate(state.rot * Math.PI / 180);
+      if ($('flip').checked) ctx.scale(-1, 1);
+      const w = state.w * state.zoom, h = state.h * state.zoom;
+      if ($('roundCorners').checked) { const r = Math.min(w, h) * 0.12; ctx.beginPath(); roundRect(ctx, -w/2, -h/2, w, h, r); ctx.clip(); }
+      const f = filterStr(); if (f !== 'none') ctx.filter = f;
+      ctx.drawImage(state.media, -w/2, -h/2, w, h);
+      ctx.restore();
+    }
+    const cap = $('caption').value.trim();
+    if (cap) {
+      let fs = 62;
+      const font = s => `900 ${s}px Impact, "Arial Black", system-ui, sans-serif`;
+      ctx.font = font(fs);
+      while (ctx.measureText(cap).width > S - 60 && fs > 22) { fs -= 2; ctx.font = font(fs); }
+      ctx.textAlign = 'center';
+      const top = $('capPos').value === 'top';
+      ctx.textBaseline = top ? 'top' : 'bottom';
+      const y = top ? 34 : S - 34;
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(6, fs / 6); ctx.strokeStyle = '#000';
+      ctx.strokeText(cap, S/2, y);
+      ctx.fillStyle = $('capColor').value; ctx.fillText(cap, S/2, y);
+    }
+  }
+
+  const contentC = document.createElement('canvas'); contentC.width = contentC.height = S;
+  const silC = document.createElement('canvas'); silC.width = silC.height = S;
+  function composeSticker(ctx) {
+    drawContent(contentC.getContext('2d'));
+    ctx.clearRect(0, 0, S, S);
+    if ($('outline').checked && hasVisual()) {
+      const w = +$('outlineW').value, x = silC.getContext('2d');
+      x.clearRect(0, 0, S, S);
+      const steps = isVideo() ? 12 : 24;   // fewer passes per frame for video = smoother
+      for (let i = 0; i < steps; i++) { const a = (i / steps) * Math.PI * 2; x.drawImage(contentC, Math.cos(a) * w, Math.sin(a) * w); }
+      x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
+      x.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; ctx.drawImage(silC, 0, 0); ctx.restore();
+    }
+    ctx.drawImage(contentC, 0, 0);
+  }
+
+  let pillTimer;
+  function render() {
+    composeSticker(sctx);
+    pctx.clearRect(0, 0, 340, 340); pctx.drawImage(stage, 0, 0, 340, 340);
+    if (!isVideo()) { clearTimeout(pillTimer); pillTimer = setTimeout(updateSizePill, 200); }
+  }
+
+  async function stickerBlob() {
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    composeSticker(c.getContext('2d'));
+    const toBlob = (type, q) => new Promise(r => c.toBlob(r, type, q));
+    let q = 0.92, blob = await toBlob('image/webp', q);
+    if (!blob || blob.type !== 'image/webp') return { blob: await toBlob('image/png'), ext: 'png', webp: false };
+    while (blob.size > MAX_STICKER_BYTES && q > 0.3) { q -= 0.08; blob = await toBlob('image/webp', q); }
+    return { blob, ext: 'webp', webp: true };
+  }
+  async function updateSizePill() {
+    const p = $('sizePill');
+    if (isVideo()) return;
+    if (!hasVisual()) { p.textContent = 'Sticker: —'; p.className = 'pill'; return; }
+    const { blob, webp } = await stickerBlob();
+    p.textContent = `Sticker: ${webp ? 'WebP' : 'PNG (no WebP in this browser)'} · ${fmtKB(blob.size)}`;
+    p.className = 'pill ' + (webp && blob.size <= MAX_STICKER_BYTES ? 'ok' : 'warn');
+  }
+
+  /* ================= VIDEO TRIM ================= */
+  const vRange = () => ({ start: +$('vStart').value, len: +$('vLen').value });
+  function setVideoLenMax() {
+    if (!isVideo()) return;
+    const room = state.media.duration - +$('vStart').value;
+    $('vLen').max = Math.max(0.3, Math.min(maxSec(), room)).toFixed(2);
+    if (+$('vLen').value > +$('vLen').max) $('vLen').value = $('vLen').max;
+  }
+  function updateVideoLabels() {
+    const { start, len } = vRange();
+    $('vStartLbl').textContent = start.toFixed(2) + ' s';
+    $('vLenLbl').textContent = len.toFixed(2) + ' s' + (len > 10 ? ' ⚠︎ over WhatsApp\'s 10 s sticker limit' : '');
+    drawVideoTimeline();
+  }
+  function drawVideoTimeline() {
+    if (!isVideo()) return;
+    const c = $('vtl'), x = c.getContext('2d'), W = c.width, H = c.height, dur = state.media.duration;
+    x.fillStyle = cssVar('--panel2'); x.fillRect(0, 0, W, H);
+    const n = 10, tw = W / n;
+    thumbs.forEach((t, i) => { if (t) { const s = Math.max(tw / t.width, H / t.height); x.save(); x.beginPath(); x.rect(i * tw, 0, tw, H); x.clip(); x.drawImage(t, i * tw + (tw - t.width * s) / 2, (H - t.height * s) / 2, t.width * s, t.height * s); x.restore(); } });
+    const { start, len } = vRange();
+    const s = start / dur * W, e = (start + len) / dur * W;
+    x.fillStyle = 'rgba(11,20,26,.68)'; x.fillRect(0, 0, s, H); x.fillRect(e, 0, W - e, H);
+    x.strokeStyle = '#25d366'; x.lineWidth = 6; x.strokeRect(s + 3, 3, Math.max(2, e - s - 6), H - 6);
+    const ph = state.media.currentTime / dur * W;
+    x.fillStyle = '#fff'; x.fillRect(ph - 1.5, 0, 3, H);
+  }
+  function onVideoTrim(e) {
+    setVideoLenMax(); updateVideoLabels(); invalidate();
+    if (isVideo()) { const v = state.media; v.currentTime = e?.target.id === 'vLen' ? Math.max(+$('vStart').value, +$('vStart').value + +$('vLen').value - 0.5) : +$('vStart').value; }
+    if (linked()) updateClip();
+  }
+  $('vStart').addEventListener('input', onVideoTrim);
+  $('vLen').addEventListener('input', onVideoTrim);
+  $('vPlayBtn').onclick = () => {
+    if (!isVideo()) return;
+    vPaused = !vPaused;
+    vPaused ? state.media.pause() : state.media.play().catch(() => {});
+    $('vPlayBtn').textContent = vPaused ? '▶️ Play preview' : '⏸ Pause preview';
+  };
+  $('vSetStart').onclick = () => {
+    if (!isVideo()) return;
+    $('vStart').value = state.media.currentTime.toFixed(2); onVideoTrim();
+  };
+
+  // Main loop: keeps video looping inside the trim window and redraws frames
+  let lastDraw = 0;
+  function tick(now) {
+    if (isVideo() && !exporting) {
+      const v = state.media, { start, len } = vRange();
+      if (v.currentTime >= start + len - 0.02 || v.currentTime < start - 0.25) {
+        v.currentTime = start;
+        if (playingNode && !linked()) {/* external audio keeps going; video loops */}
+      }
+      if (now - lastDraw > 30) { render(); drawVideoTimeline(); lastDraw = now; }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  /* ================= POINTER ================= */
+  const pointers = new Map(); let pinch = null;
+  const toCanvas = e => { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left) * S / r.width, y: (e.clientY - r.top) * S / r.height }; };
+  stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); pointers.set(e.pointerId, toCanvas(e)); stage.classList.add('drag');
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: state.zoom }; } });
+  stage.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId) || !state.media) return;
+    const prev = pointers.get(e.pointerId), cur = toCanvas(e); pointers.set(e.pointerId, cur);
+    if (pointers.size === 2 && pinch) { const [a, b] = [...pointers.values()]; state.zoom = Math.max(0.02, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); }
+    else if (pointers.size === 1) { state.x += cur.x - prev.x; state.y += cur.y - prev.y; }
+    syncSliders(); render(); invalidate();
+  });
+  const up = e => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) stage.classList.remove('drag'); };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', e => { if (!state.media) return; e.preventDefault(); state.zoom *= Math.exp(-e.deltaY * 0.0015); syncSliders(); render(); invalidate(); }, { passive: false });
+
+  $('mediaInput').onchange = e => { loadMediaFile(e.target.files[0]); e.target.value = ''; invalidate(); };
+  const wrap = $('stagewrap');
+  ['dragenter', 'dragover'].forEach(ev => wrap.addEventListener(ev, e => { e.preventDefault(); wrap.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => wrap.addEventListener(ev, e => { e.preventDefault(); wrap.classList.remove('over'); }));
+  wrap.addEventListener('drop', e => { loadMediaFile(e.dataTransfer.files[0]); invalidate(); });
+  window.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { loadMediaFile(f); invalidate(); } });
+  $('zoom').oninput = e => { state.zoom = +e.target.value; render(); };
+  $('rotate').oninput = e => { state.rot = +e.target.value; render(); };
+  $('resetBtn').onclick = () => fit(0.86);
+  $('fitBtn').onclick = () => fit(1);
+  $('fillBtn').onclick = fill;
+  ['caption', 'capPos', 'capColor', 'outline', 'outlineW', 'roundCorners', 'flip', 'fBright', 'fContrast', 'fSat'].forEach(id => $(id).addEventListener('input', render));
+  document.addEventListener('input', invalidate);
+
+  // Background removal (images only): flood-fill from edges
+  $('removeBgBtn').onclick = () => {
+    if (!state.media || isVideo()) return toast('Add an image first (this works on images only)');
+    const img = state.media, k = Math.min(1, 1024 / Math.max(state.w, state.h));
+    const w = Math.round(state.w * k), h = Math.round(state.h * k);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h), px = d.data;
+    const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([cx, cy]) => { const i = (cy * w + cx) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; });
+    if (corners.every(c => c[3] < 10)) return toast('Image already has a transparent background');
+    const ref = [0, 1, 2].map(j => corners.reduce((s, c) => s + c[j], 0) / 4);
+    const tol = 48, seen = new Uint8Array(w * h), stack = [];
+    for (let i = 0; i < w; i++) stack.push(i, (h - 1) * w + i);
+    for (let j = 0; j < h; j++) stack.push(j * w, j * w + w - 1);
+    let removed = 0;
+    while (stack.length) {
+      const p = stack.pop(); if (seen[p]) continue; seen[p] = 1;
+      const i = p * 4, dist = Math.hypot(px[i] - ref[0], px[i + 1] - ref[1], px[i + 2] - ref[2]);
+      if (dist > tol) continue;
+      px[i + 3] = dist > tol * 0.6 ? Math.round(255 * (dist - tol * 0.6) / (tol * 0.4)) : 0; removed++;
+      const xx = p % w, yy = (p / w) | 0;
+      if (xx > 0) stack.push(p - 1); if (xx < w - 1) stack.push(p + 1);
+      if (yy > 0) stack.push(p - w); if (yy < h - 1) stack.push(p + w);
+    }
+    if (removed < w * h * 0.02) return toast('No plain background found. Try a PNG cut-out instead.');
+    x.putImageData(d, 0, 0);
+    const z = state.zoom / k; state.media = c; state.w = w; state.h = h; state.zoom = z;
+    syncSliders(); render(); invalidate(); toast('Background removed ✨');
+  };
+
+  /* ================= AUDIO ================= */
+  const linked = () => isVideo() && !!videoAudio && $('useVideoAudio').checked;
+  const srcBuffer = () => linked() ? videoAudio : extAudio;
+
+  function refreshAudioSource() {
+    const L = linked(), buf = srcBuffer();
+    $('linkedNote').hidden = !L;
+    $('trimStart').disabled = $('trimLen').disabled = L || !buf;
+    $('playBtn').disabled = $('audioBtn').disabled = !buf;
+    $('clearAudioBtn').disabled = !extAudio;
+    $('waveEmpty').style.display = buf ? 'none' : '';
+    $('spk').textContent = buf ? '🔊' : (isVideo() ? '🎬' : '🔇');
+    if (buf && !L) {
+      $('trimStart').max = Math.max(0, buf.duration - 0.3).toFixed(2);
+      if (+$('trimStart').value > +$('trimStart').max) $('trimStart').value = 0;
+    }
+    updateClip();
+  }
+  $('useVideoAudio').addEventListener('change', refreshAudioSource);
+
+  let recorder = null, recChunks = [], recStart = 0, recTick;
+  $('recBtn').onclick = async () => {
+    if (recorder?.state === 'recording') { recorder.stop(); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      recChunks = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = e => e.data.size && recChunks.push(e.data);
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        clearInterval(recTick); $('recTimer').textContent = '';
+        $('recBtn').textContent = '🎙️ Record';
+        await decodeExtAudio(new Blob(recChunks, { type: recorder.mimeType }));
+      };
+      recorder.start(); recStart = performance.now();
+      $('recBtn').textContent = '⏹️ Stop';
+      recTick = setInterval(() => {
+        const s = (performance.now() - recStart) / 1000;
+        $('recTimer').textContent = `● ${s.toFixed(1)} s / ${maxSec()} s`;
+        if (s >= maxSec()) recorder.stop();
+      }, 100);
+    } catch { toast('Microphone blocked. Allow mic access and try again (needs HTTPS).'); }
+  };
+  $('audioInput').onchange = e => { if (e.target.files[0]) decodeExtAudio(e.target.files[0]); e.target.value = ''; };
+  $('clearAudioBtn').onclick = () => { stopPlayback(); extAudio = null; if (videoAudio) $('useVideoAudio').checked = true; refreshAudioSource(); invalidate(); };
+
+  async function decodeExtAudio(blob) {
+    if (blob.size > BIG_FILE) toast('Large file, so decoding may take a moment…');
+    let buf;
+    try { buf = await new Promise(async (res, rej) => ac().decodeAudioData(await blob.arrayBuffer(), res, rej)); }
+    catch { return toast('Could not decode that audio/video file'); }
+    extAudio = buf;
+    $('useVideoAudio').checked = false;
+    $('trimStart').value = 0; $('trimLen').max = Math.min(maxSec(), buf.duration).toFixed(2); $('trimLen').value = $('trimLen').max;
+    refreshAudioSource(); invalidate();
+    toast(`Audio loaded (${buf.duration.toFixed(1)} s)${buf.duration > maxSec() ? `. Trim it to ${maxSec()} s or less.` : ''}`);
+  }
+
+  function audioRange() {
+    if (linked()) return vRange();
+    const buf = extAudio, ts = $('trimStart'), tl = $('trimLen');
+    tl.max = Math.max(0.3, Math.min(maxSec(), buf.duration - +ts.value)).toFixed(2);
+    if (+tl.value > +tl.max) tl.value = tl.max;
+    return { start: +ts.value, len: +tl.value };
+  }
+
+  function updateClip() {
+    const buf = srcBuffer();
+    $('volLbl').textContent = $('vol').value + '%';
+    if (!buf) { clipBuffer = null; $('audioPill').textContent = 'Audio: —'; $('audioPill').className = 'pill'; drawWave(); updateDurPill(); return; }
+    const { start, len } = audioRange();
+    if (linked()) { $('trimStart').max = buf.duration; $('trimStart').value = start; $('trimLen').max = Math.max(len, 0.3); $('trimLen').value = len; }
+    const sr = buf.sampleRate, s0 = Math.floor(start * sr);
+    const n = Math.max(1, Math.min(Math.floor(len * sr), buf.length - s0));
+    const ch = Math.min(2, buf.numberOfChannels);
+    clipBuffer = ac().createBuffer(ch, n, sr);
+    let peak = 0;
+    for (let c = 0; c < ch; c++) {
+      const dst = clipBuffer.getChannelData(c); dst.set(buf.getChannelData(c).subarray(s0, s0 + n));
+      for (let i = 0; i < n; i++) { const a = Math.abs(dst[i]); if (a > peak) peak = a; }
+    }
+    let gain = $('normalize').checked && peak > 0.001 ? Math.min(8, 0.95 / peak) : 1;
+    gain *= +$('vol').value / 100;
+    const fadeN = $('fade').checked ? Math.min(Math.floor(sr * 0.04), n >> 2) : 0;
+    for (let c = 0; c < ch; c++) {
+      const d = clipBuffer.getChannelData(c);
+      for (let i = 0; i < n; i++) {
+        let g = gain; if (i < fadeN) g *= i / fadeN; else if (i > n - fadeN) g *= (n - i) / fadeN;
+        d[i] = Math.max(-1, Math.min(1, d[i] * g));
+      }
+    }
+    $('startLbl').textContent = start.toFixed(2) + ' s';
+    $('lenLbl').textContent = len.toFixed(2) + ' s';
+    const p = $('audioPill'); p.textContent = `Audio: ${clipBuffer.duration.toFixed(1)} s`; p.className = 'pill ' + (clipBuffer.duration <= 10 ? 'ok' : 'warn');
+    if (clipBuffer.duration > 10) p.title = 'WhatsApp sound stickers reportedly allow up to 10 s. Longer clips still work as a video.';
+    drawWave(); updateDurPill();
+  }
+  ['trimStart', 'trimLen', 'fade', 'normalize', 'vol'].forEach(id => $(id).addEventListener('input', updateClip));
+
+  const outDur = () => clipBuffer ? clipBuffer.duration : isVideo() ? vRange().len : 3;
+  function updateDurPill() {
+    const d = outDur(), p = $('durPill');
+    p.textContent = `Output: ${d.toFixed(1)} s`; p.className = 'pill ' + (d <= maxSec() ? 'ok' : 'warn');
+    $('previewTime').textContent = `${clipBuffer ? '🔊' : isVideo() ? '🎬' : ''} ${hasVisual() ? d.toFixed(1) + 's · ' : ''}${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ✓✓`;
+  }
+
+  function drawWave() {
+    const c = $('wave'), x = c.getContext('2d'), W = c.width, H = c.height;
+    x.clearRect(0, 0, W, H);
+    const buf = srcBuffer(); if (!buf) return;
+    const data = buf.getChannelData(0), dur = buf.duration;
+    const step = Math.max(1, Math.floor(data.length / W));
+    const { start, len } = audioRange();
+    const s = start / dur * W, e = (start + len) / dur * W;
+    const off = cssVar('--line2');
+    x.fillStyle = 'rgba(37,211,102,.12)'; x.fillRect(s, 0, e - s, H);
+    for (let i = 0; i < W; i++) {
+      let mn = 1, mx = -1;
+      for (let j = 0; j < step; j += Math.max(1, step >> 6)) { const v = data[i * step + j] || 0; if (v < mn) mn = v; if (v > mx) mx = v; }
+      x.fillStyle = i >= s && i <= e ? '#25d366' : off;
+      x.fillRect(i, (1 - mx) * H / 2, 1, Math.max(1, (mx - mn) * H / 2));
+    }
+    x.fillStyle = '#25d366'; x.fillRect(s, 0, 3, H); x.fillRect(e - 3, 0, 3, H);
+  }
+
+  // Max length change
+  document.querySelectorAll('input[name=maxlen]').forEach(r => r.addEventListener('change', () => {
+    document.querySelectorAll('.maxLbl').forEach(el => el.textContent = maxSec());
+    if (isVideo()) { setVideoLenMax(); updateVideoLabels(); }
+    if (extAudio) audioRange();
+    updateClip(); invalidate();
+    toast(maxSec() === 30 ? '30 s mode: good for video. Sound stickers themselves stop at 10 s.' : '10 s mode (WhatsApp sound-sticker limit)');
+  }));
+
+  /* ================= PLAYBACK ================= */
+  function stopPlayback() {
+    try { playingNode?.stop(); } catch {}
+    playingNode = null;
+    $('previewSticker').classList.remove('playing'); $('playBtn').textContent = '▶️ Play clip';
+  }
+  async function play() {
+    if (playingNode) return stopPlayback();
+    if (!clipBuffer && !isVideo()) return toast('Add some sound first');
+    await ac().resume();
+    if (isVideo()) {
+      const v = state.media; v.currentTime = vRange().start;
+      await Promise.race([once(v, 'seeked'), sleep(800)]);
+      if (vPaused) { vPaused = false; $('vPlayBtn').textContent = '⏸ Pause preview'; }
+      v.play().catch(() => {});
+    }
+    $('previewSticker').classList.add('playing');
+    if (!clipBuffer) { setTimeout(() => $('previewSticker').classList.remove('playing'), vRange().len * 1000); return; }
+    const n = ac().createBufferSource(); n.buffer = clipBuffer; n.connect(ac().destination);
+    n.onended = () => { if (playingNode === n) stopPlayback(); };
+    n.start(); playingNode = n;
+    $('playBtn').textContent = '⏹️ Stop';
+  }
+  $('playBtn').onclick = play;
+  $('previewSticker').onclick = play;
+
+  /* ================= ENCODERS ================= */
+  function encodeWav(buf) {
+    const ch = buf.numberOfChannels, sr = buf.sampleRate, n = buf.length;
+    const ab = new ArrayBuffer(44 + n * ch * 2), v = new DataView(ab);
+    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * ch * 2, true);
+    const chans = [...Array(ch)].map((_, i) => buf.getChannelData(i));
+    let o = 44;
+    for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const s = Math.max(-1, Math.min(1, chans[c][i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true); o += 2; }
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+
+  async function audioBlob(onProgress) {
+    const types = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm;codecs=opus'];
+    const mime = window.MediaRecorder && types.find(t => MediaRecorder.isTypeSupported(t));
+    if (!mime) return { blob: encodeWav(clipBuffer), ext: 'wav' };
+    const ctx = ac(); await ctx.resume();
+    const dest = ctx.createMediaStreamDestination();
+    const src = ctx.createBufferSource(); src.buffer = clipBuffer; src.connect(dest);
+    const rec = new MediaRecorder(dest.stream, { mimeType: mime, audioBitsPerSecond: 128000 });
+    const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const done = new Promise(r => rec.onstop = r);
+    const t0 = performance.now(), iv = setInterval(() => onProgress?.(Math.min(1, (performance.now() - t0) / 1000 / clipBuffer.duration)), 100);
+    rec.start(); src.start();
+    await new Promise(r => src.onended = r);
+    await sleep(120); rec.stop(); await done; clearInterval(iv);
+    const ext = mime.startsWith('audio/mp4') ? 'm4a' : mime.startsWith('audio/ogg') ? 'ogg' : 'webm';
+    return { blob: new Blob(chunks, { type: mime.split(';')[0] }), ext };
+  }
+
+  async function videoBlob(onProgress) {
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error('This browser cannot record video');
+    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = types.find(t => MediaRecorder.isTypeSupported(t));
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const x = c.getContext('2d');
+    const sticker = document.createElement('canvas'); sticker.width = sticker.height = S;
+    const sx = sticker.getContext('2d');
+    composeSticker(sx);
+    const bg = $('videoBg').value, anim = $('animate').checked, dur = outDur();
+    const vid = isVideo() ? state.media : null, vr = vRange();
+
+    exporting = true;
+    if (vid) { vid.pause(); vid.currentTime = vr.start; await Promise.race([once(vid, 'seeked'), sleep(1500)]); }
+
+    const vStream = c.captureStream(30);
+    const tracks = [...vStream.getVideoTracks()];
+    let src;
+    if (clipBuffer) {
+      const ctx = ac(); await ctx.resume();
+      const dest = ctx.createMediaStreamDestination();
+      src = ctx.createBufferSource(); src.buffer = clipBuffer; src.connect(dest);
+      tracks.push(...dest.stream.getAudioTracks());
+    }
+    const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: +$('vQuality').value });
+    const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const stopped = new Promise(r => rec.onstop = r);
+
+    let t0, raf;
+    const frame = now => {
+      const t = (now - t0) / 1000;
+      if (vid) {
+        if (vid.currentTime >= vr.start + vr.len - 0.02) vid.currentTime = vr.start; // loop the video under longer audio
+        composeSticker(sx);
+      }
+      x.fillStyle = bg; x.fillRect(0, 0, S, S);
+      const k = anim ? 1 + 0.04 * Math.sin(t * 9) : 1, rot = anim ? 0.03 * Math.sin(t * 6) : 0;
+      x.save(); x.translate(S/2, S/2); x.rotate(rot); x.scale(k, k); x.drawImage(sticker, -S/2, -S/2); x.restore();
+      onProgress?.(Math.min(1, t / dur));
+      raf = requestAnimationFrame(frame);
+    };
+    try {
+      if (vid) await vid.play();
+      t0 = performance.now(); frame(t0);
+      rec.start(250);
+      src?.start();
+      await sleep(dur * 1000 + 200);
+    } finally {
+      if (rec.state !== 'inactive') rec.stop();
+      cancelAnimationFrame(raf); await stopped;
+      tracks.forEach(t => t.stop());
+      exporting = false;
+      if (vid) { vid.currentTime = vr.start; vPaused ? vid.pause() : vid.play().catch(() => {}); }
+    }
+    const type = mime.split(';')[0];
+    return { blob: new Blob(chunks, { type }), ext: type === 'video/mp4' ? 'mp4' : 'webm' };
+  }
+
+  /* ================= EXPORT BUTTONS ================= */
+  const setProg = p => $('vProg').style.width = (p * 100) + '%';
+  $('videoBtn').onclick = async () => {
+    if (!hasVisual()) return toast('Add an image or video first');
+    const b = $('videoBtn'); b.disabled = $('shareBtn').disabled = true;
+    try {
+      const v = await videoBlob(p => { b.textContent = `Recording… ${Math.round(p * 100)}%`; setProg(p); });
+      lastVideo = v;
+      download(v.blob, `sound-sticker.${v.ext}`);
+      toast(`Video saved 🎬 (${fmtKB(v.blob.size)})${v.ext === 'webm' ? '. It\'s WebM here; Chrome and Safari give MP4.' : ''}`);
+    } catch (e) { toast(e.message || 'Video export failed'); }
+    b.disabled = $('shareBtn').disabled = false; b.textContent = 'Create video'; setProg(0);
+  };
+  $('webpBtn').onclick = async () => {
+    if (!hasVisual()) return toast('Add an image or video first');
+    const { blob, ext } = await stickerBlob(); download(blob, `sticker.${ext}`);
+  };
+  $('audioBtn').onclick = async () => {
+    if (!clipBuffer) return;
+    const b = $('audioBtn'); b.disabled = true;
+    try { const { blob, ext } = await audioBlob(p => b.textContent = `Encoding… ${Math.round(p * 100)}%`); download(blob, `sticker-sound.${ext}`); }
+    catch { download(encodeWav(clipBuffer), 'sticker-sound.wav'); }
+    b.disabled = false; b.textContent = 'Download audio';
+  };
+  $('shareBtn').onclick = async () => {
+    if (!hasVisual()) return toast('Add an image or video first');
+    const b = $('shareBtn'); b.disabled = $('videoBtn').disabled = true;
+    try {
+      let file;
+      if (clipBuffer || isVideo()) {
+        const v = lastVideo || await videoBlob(p => { b.textContent = `Preparing… ${Math.round(p * 100)}%`; setProg(p); });
+        lastVideo = v; file = new File([v.blob], `sound-sticker.${v.ext}`, { type: v.blob.type });
+      } else {
+        const s = await stickerBlob(); file = new File([s.blob], `sticker.${s.ext}`, { type: s.blob.type });
+      }
+      b.textContent = 'Share…'; setProg(0);
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Sound sticker' });
+      else { download(file, file.name); toast('Sharing isn\'t supported here, so the file was downloaded instead'); }
+    } catch (e) { if (e.name !== 'AbortError') toast('Share failed'); }
+    b.textContent = 'Share…'; b.disabled = $('videoBtn').disabled = false; setProg(0);
+  };
+
+  $('useVideoAudio').disabled = true;
+  render(); updateDurPill();
+})();
+</script>
+</body>
+</html>
