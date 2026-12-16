@@ -7,7 +7,7 @@ Make WhatsApp-ready stickers with sound, entirely in the browser (no backend, no
 **Features**
 - Max length toggle: 10 s (WhatsApp sound-sticker limit) or 30 s (extended, for video sharing)
 - Video: load MP4, MOV or WebM; trim start and length on a thumbnail timeline; use the video's own sound or replace it; crop, zoom, rotate and mirror; adjust brightness, contrast and saturation, or pick a preset filter
-- Image: drop, paste or pick an image; drag, zoom, pinch and rotate it; remove a plain background; add a caption, white outline or rounded corners
+- Image: drop, paste or pick an image; drag, zoom, pinch and rotate it; remove a plain background; add a caption, white outline or rounded corner
 - Sound: record from the mic or load any audio/video file; trim to 10 s or less with a waveform view; fade in/out and normalise volume
 - Exports:
   - `sticker.webp`: 512×512, transparent, under 100 KB (WhatsApp's sticker spec)
